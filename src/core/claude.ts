@@ -11,28 +11,33 @@ export interface ClaudeOptions {
 }
 
 /** The subset of the Anthropic client the generator needs; lets tests pass a stub. */
-export type ParseClient = { messages: { parse: Anthropic["messages"]["parse"] } };
+export type ParseClient = { messages: { stream: Anthropic["messages"]["stream"] } };
 
 export type StructuredGenerate<T> = (system: string, user: string) => Promise<T>;
 
-/** One structured-output call against the Messages API for any zod schema. */
+/**
+ * One structured-output call against the Messages API for any zod schema. The request streams, since the SDK
+ * refuses non-streaming requests whose token budget could run past ten minutes (fix drafts use 32k tokens),
+ * and the final message is parsed against the schema.
+ */
 export function createStructuredGenerate<S extends z.ZodType>(client: ParseClient, opts: ClaudeOptions, schema: S): StructuredGenerate<z.infer<S>> {
   return async (system, user) => {
-    const response = await client.messages.parse({
+    const response = await client.messages.stream({
       model: opts.model,
       max_tokens: opts.maxTokens ?? 16000,
       system,
       messages: [{ role: "user", content: user }],
       output_config: { format: zodOutputFormat(schema), effort: opts.effort ?? "high" },
-    });
+    }).finalMessage();
     if (response.stop_reason === "refusal") {
       const category = response.stop_details?.type === "refusal" ? response.stop_details.category : undefined;
       throw new Error(`The model refused to review this change${category ? ` (${category})` : ""}.`);
     }
-    if (!response.parsed_output) {
-      throw new Error(`The model returned no parsable review (stop_reason=${response.stop_reason}).`);
-    }
-    return schema.parse(response.parsed_output) as z.infer<S>;
+    const text = response.content.filter((b): b is Extract<typeof b, { type: "text" }> => b.type === "text").map((b) => b.text).join("");
+    let parsed: unknown;
+    try { parsed = JSON.parse(text); }
+    catch { throw new Error(`The model returned no parsable output (stop_reason=${response.stop_reason}).`); }
+    return schema.parse(parsed) as z.infer<S>;
   };
 }
 

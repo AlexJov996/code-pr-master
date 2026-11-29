@@ -78,10 +78,16 @@ export function buildFixPrompt(f: SecurityFinding, content: string): string {
   ].join("\n");
 }
 
-function similarity(a: string, b: string): number {
-  const la = a.split("\n"), lb = b.split("\n");
-  if (!la.length || !lb.length) return 0;
-  return lcs(la, lb)[0]![0]! / Math.max(la.length, lb.length);
+/**
+ * Is `patched` still recognisably the same file as `original`? Most original lines must survive, and the file may
+ * not balloon: a security fix adds a validator or a check, it does not rewrite the module.
+ */
+function keepsTheOriginal(original: string, patched: string): boolean {
+  const la = original.split("\n"), lb = patched.split("\n");
+  if (!la.length || !lb.length) return false;
+  const kept = lcs(la, lb)[0]![0]! / la.length;
+  const grown = lb.length <= Math.max(la.length * 3, la.length + 80);
+  return kept >= 0.5 && grown;
 }
 
 /** Ask the model for the patched file and validate that the patch is real and local. */
@@ -89,7 +95,7 @@ export async function draftFix(f: SecurityFinding, content: string, generate: St
   const out = await generate(FIX_SYSTEM, buildFixPrompt(f, content));
   const patched = out.patched_content;
   if (patched === content) throw new Error(`Fix for ${f.path}:${f.line} made no change.`);
-  if (similarity(content, patched) < 0.5) throw new Error(`Fix for ${f.path}:${f.line} is too different from the original file; refusing to apply it.`);
+  if (!keepsTheOriginal(content, patched)) throw new Error(`Fix for ${f.path}:${f.line} is too different from the original file; refusing to apply it.`);
   return { description: out.description.trim(), diff: unifiedDiff(f.path, content, patched), patchedContent: patched, originalContent: content };
 }
 

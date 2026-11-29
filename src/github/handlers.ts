@@ -23,13 +23,17 @@ interface PullRequestPayload {
   action: string;
   installation?: { id: number };
   repository: { name: string; owner: { login: string } };
-  pull_request: { number: number; draft?: boolean; state?: string; head: { sha: string }; base: { ref: string } };
+  pull_request: { number: number; draft?: boolean; state?: string; head: { sha: string; ref?: string }; base: { ref: string } };
 }
+
+/** Branches the bot itself pushes (Secure fix pull requests). */
+export const OWN_BRANCH_PREFIX = "carrot-review/fix-";
 
 export async function handlePullRequest(payload: PullRequestPayload, deps: HandlerDeps): Promise<void> {
   const log = deps.log ?? (() => {});
   if (!REVIEW_ACTIONS.has(payload.action)) return;
   if (!payload.installation) { log("pull_request event without installation; ignoring"); return; }
+  if (payload.pull_request.head.ref?.startsWith(OWN_BRANCH_PREFIX)) { log(`skipping the bot's own fix pull request #${payload.pull_request.number}`); return; }
   const ref: PullRef = { owner: payload.repository.owner.login, repo: payload.repository.name, number: payload.pull_request.number };
   const octokit = await deps.getOctokit(payload.installation.id);
   // The head of a pull request is the author's code, so its config could point the bot at any URL or turn on auto-fix.

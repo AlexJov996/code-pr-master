@@ -36,6 +36,12 @@ describe("handlePullRequest", () => {
     expect(refs).toEqual(["main"]);
   });
 
+  test("leaves its own fix pull requests alone, so a fix never triggers another review, scan or fix", async () => {
+    const { d, log } = deps({ runScan: async () => { log.push("scan"); } });
+    await handlePullRequest({ ...base, action: "opened", pull_request: { ...base.pull_request, head: { sha: "abc", ref: "carrot-review/fix-876466493f32" } } }, d);
+    expect(log).toEqual([]);
+  });
+
   test("ignores other actions", async () => {
     const { d, log } = deps();
     await handlePullRequest({ ...base, action: "labeled" }, d);

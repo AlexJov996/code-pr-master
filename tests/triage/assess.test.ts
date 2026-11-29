@@ -48,7 +48,7 @@ describe("applyAssessment", () => {
 describe("createStructuredGenerate", () => {
   test("works with any zod schema", async () => {
     const seen: any[] = [];
-    const client = { messages: { parse: async (p: any) => { seen.push(p); return { stop_reason: "end_turn", parsed_output: { value: "Low", risk: "Low", summary: "s", risk_notes: "" } }; } } };
+    const client = { messages: { stream: (p: any) => { seen.push(p); return { finalMessage: async () => ({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ value: "Low", risk: "Low", summary: "s", risk_notes: "" }) }] }) }; } } };
     const gen = createStructuredGenerate(client as any, { model: "claude-opus-5-5", effort: "low" }, TriageAiOutputSchema);
     const out = await gen("S", "U");
     expect(out.value).toBe("Low");

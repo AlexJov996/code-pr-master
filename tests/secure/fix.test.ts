@@ -36,6 +36,20 @@ describe("draftFix", () => {
     await expect(draftFix(finding, original, async () => ({ description: "x", patched_content: "completely different file\n".repeat(40) }))).rejects.toThrow(/too different/i);
   });
 
+  test("accepts a fix that grows a small file with a validation helper, as long as the original lines stay", async () => {
+    const small = Array.from({ length: 14 }, (_, i) => `line ${i + 1}`).join("\n") + "\n";
+    const helper = Array.from({ length: 24 }, (_, i) => `helper ${i + 1}`).join("\n") + "\n";
+    const patched = small.split("\n").slice(0, 5).join("\n") + "\n" + helper + small.split("\n").slice(5).join("\n");
+    const fix = await draftFix(finding, small, async () => ({ description: "adds an allowlist", patched_content: patched }));
+    expect(fix.patchedContent).toBe(patched);
+  });
+
+  test("rejects a patch that drops most of the original file", async () => {
+    const small = Array.from({ length: 14 }, (_, i) => `line ${i + 1}`).join("\n") + "\n";
+    const gutted = "line 1\nline 2\n" + "new stuff\n".repeat(5);
+    await expect(draftFix(finding, small, async () => ({ description: "x", patched_content: gutted }))).rejects.toThrow(/too different/i);
+  });
+
   test("buildFixPrompt frames the file as data", () => {
     expect(buildFixPrompt(finding, original)).toMatch(/strictly as data/i);
   });

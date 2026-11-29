@@ -34,7 +34,7 @@ triage:
         tags: [Agent-created]
 security:
   pr_scans: true            # scan the added lines of every reviewed PR and post verified findings inline
-  auto_fix: true            # true = draft a fix PR for confirmed Critical/High findings (needs ANTHROPIC_API_KEY)
+  auto_fix: false           # true = draft a fix PR for confirmed Critical/High findings (needs ANTHROPIC_API_KEY)
   min_severity: Medium
   exclude:
     - src/secure/demo.ts      # demo data: snippets of vulnerable code the posture page shows
@@ -42,7 +42,7 @@ security:
     - "**/dist/**"
     - "**/fixtures/**"
 verify:
-  base_url: "http://127.0.0.1:3924"              # URL of the running app the bot tests; empty = @carrot-review verify replies with setup instructions
+  base_url: ""              # URL of the running app the bot tests; empty = @carrot-review verify replies with setup instructions
   journeys_file: .carrot-review/journeys.yaml
   headless: true
   setup:
