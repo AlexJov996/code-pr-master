@@ -12,8 +12,20 @@ describe("renderMermaid", () => {
     const m = renderMermaid(r);
     expect(m.startsWith("flowchart LR")).toBe(true);
     expect(m).toMatch(/\["src\/server\/invitations\/invitationRouter\.ts"\]/);
-    expect(m).toMatch(/-->\|imports\|/);
+    expect(m).toMatch(/-->\|"imports"\|/);
     expect(m).not.toMatch(/[^\w\s"\[\]|>():.\-\/]/);
+  });
+
+  test("quotes edge labels so parentheses and brackets cannot open a node shape", async () => {
+    const r = await explainChanges(input, {});
+    const withCalls = { ...r, stack: { ...r.stack, architecture: [
+      { from: "LessonClipRenderer", to: "resources/images/clip-watermark.png", label: "watermarkFile()" },
+      { from: "Test", to: "LessonClipRenderer", label: 'ffmpegArgs [real] "render" {x}' },
+    ] } };
+    const m = renderMermaid(withCalls);
+    expect(m).toContain('N0 -->|"watermarkFile()"| N1');
+    expect(m).toContain('N2 -->|"ffmpegArgs real render x"| N0');
+    for (const line of m.split("\n").slice(1)) expect(line).toMatch(/^  (N\d+\["[^"]*"\]|N\d+ --> N\d+|N\d+ -->\|"[^"]*"\| N\d+)$/);
   });
 
   test("falls back to the layer graph when there are no edges", async () => {

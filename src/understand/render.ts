@@ -7,7 +7,8 @@ export const EXPLAIN_MARKER = "<!-- carrot-review:explain -->";
 
 const COMPLEXITY_ICON: Record<Complexity, string> = { High: "🔴", Medium: "🟠", Low: "🟢" };
 const pad2 = (n: number) => String(n).padStart(2, "0");
-const safeLabel = (s: string) => s.replace(/[^\w\s.\-/():]/g, "");
+/** Text safe inside a quoted Mermaid label: no quotes, brackets or pipes, collapsed whitespace. */
+const safeLabel = (s: string) => s.replace(/[^\w\s.\-/():]/g, "").replace(/\s+/g, " ").trim();
 
 /** Mermaid flowchart of the architecture edges, or of the layer dependencies when there are none. */
 export function renderMermaid(r: ExplainResult): string {
@@ -20,7 +21,7 @@ export function renderMermaid(r: ExplainResult): string {
     };
     for (const edge of r.stack.architecture) {
       const a = id(edge.from), b = id(edge.to);
-      lines.push(edge.label ? `  ${a} -->|${safeLabel(edge.label)}| ${b}` : `  ${a} --> ${b}`);
+      lines.push(edge.label ? `  ${a} -->|"${safeLabel(edge.label)}"| ${b}` : `  ${a} --> ${b}`);
     }
   } else {
     r.stack.layers.forEach((l, i) => lines.push(`  L${i}["${pad2(i + 1)} ${safeLabel(l.title)}"]`));
